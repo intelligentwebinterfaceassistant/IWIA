@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Dashboard</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background-color: #f4f6f9;
+            padding: 20px;
+        }
+        h2 { color: #0a3d62; }
+
+        table {
+            width: 60%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            background: white;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: center;
+        }
+        th {
+            background-color: #0a3d62;
+            color: white;
+        }
+        section { margin-bottom: 30px; }
+
+        button {
+            padding: 8px 15px;
+            background-color: #0a3d62;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        /* Floating animation */
+        @keyframes floatBot {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+            100% { transform: translateY(0); }
+        }
+
+        /* Floating Student Assistant */
+        #chatbot {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 260px;
+            background: #ffffff;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            box-shadow: 0 0 10px #999;
+            z-index: 999;
+            animation: floatBot 3s ease-in-out infinite;
+        }
+
+        #chatHeader {
+            background: #0a3d62;
+            color: white;
+            padding: 8px;
+            border-radius: 10px 10px 0 0;
+            text-align: center;
+            cursor: grab;
+        }
+        #chatHeader:active { cursor: grabbing; }
+
+        #chatBody {
+            height: 180px;
+            padding: 8px;
+            overflow-y: auto;
+            font-size: 14px;
+        }
+
+        #chatInput {
+            width: 75%;
+            padding: 5px;
+        }
+
+        #chatSend {
+            width: 23%;
+        }
+
+        /* Minimized bot icon */
+        #botIcon {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            font-size: 30px;
+            cursor: pointer;
+            display: none;
+            background: #0a3d62;
+            color: white;
+            padding: 10px;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #999;
+            z-index: 999;
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>Welcome, {{ student['name'] }}</h2>
+<p><b>Student ID:</b> {{ student['student_id'] }}</p>
+<p><b>Class:</b> {{ student['class'] }}</p>
+<p><b>Age:</b> {{ student['age'] }}</p>
+<p><b>Father:</b> {{ student['father'] }}</p>
+<p><b>Mother:</b> {{ student['mother'] }}</p>
+
+<section>
+    <h3>📚 Marks</h3>
+    <table>
+        <tr><th>Subject</th><th>Marks</th></tr>
+        {% for m in marks %}
+        <tr><td>{{ m['subject'] }}</td><td>{{ m['marks'] }}</td></tr>
+        {% endfor %}
+    </table>
+</section>
+
+<section>
+    <h3>🗓 Attendance</h3>
+    <table>
+        <tr><th>Working Days</th><th>Present</th></tr>
+        <tr><td>{{ attendance['working_days'] }}</td><td>{{ attendance['present'] }}</td></tr>
+    </table>
+</section>
+
+<section>
+    <h3>🎫 Hall Ticket</h3>
+    <a href="/hallticket/{{ student['student_id'] }}">
+        <button>Download Hall Ticket (PDF)</button>
+    </a>
+</section>
+
+<section>
+    <h3>📝 Exam Registration</h3>
+    <form id="examForm" method="post" action="/register">
+        <label><input type="checkbox" name="subjects" id="English" value="English"> English</label><br>
+        <label><input type="checkbox" name="subjects" id="Hindi" value="Hindi"> Hindi</label><br>
+        <label><input type="checkbox" name="subjects" id="Mathematics" value="Mathematics"> Mathematics</label><br>
+        <label><input type="checkbox" name="subjects" id="Science" value="Science"> Science</label><br>
+        <label><input type="checkbox" name="subjects" id="Social" value="Social"> Social</label><br><br>
+        <button type="submit" id="registerBtn">Register for Exam</button>
+    </form>
+</section>
+
+<!-- Floating Student Assistant -->
+<div id="chatbot">
+    <div id="chatHeader">🤖 Student Assistant</div>
+    <div id="chatBody"></div>
+    <input id="chatInput" placeholder="Type here...">
+    <button id="chatSend" onclick="sendMessage()">Send</button>
+</div>
+
+<!-- Minimized icon -->
+<div id="botIcon" onclick="showBot()">🤖</div>
+
+<script>
+/* STUDENT ASSISTANT LOGIC */
+let step = "";
+let loginData = {};
+let subjects = [];
+
+function addMessage(text, sender="assistant") {
+    const chat = document.getElementById("chatBody");
+    chat.innerHTML += `<div><b>${sender}:</b> ${text}</div>`;
+    chat.scrollTop = chat.scrollHeight;
+}
+
+addMessage("Hello! I am your Student Assistant 🤖");
+addMessage("You can type: login | register for exam");
+
+function sendMessage() {
+    const input = document.getElementById("chatInput");
+    const msg = input.value;
+    input.value = "";
+    addMessage(msg, "you");
+    resetInactivityTimer();
+
+    if (msg.toLowerCase() === "login") {
+        step = "login_id";
+        addMessage("Please enter your Student ID");
+    }
+    else if (step === "login_id") {
+        loginData.id = msg;
+        step = "login_pwd";
+        addMessage("Please enter your password");
+    }
+    else if (step === "login_pwd") {
+        loginData.password = msg;
+        step = "";
+        addMessage("Logging you in automatically...");
+        fetch("/ai-login", {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify(loginData)
+        });
+    }
+    else if (msg.toLowerCase().includes("register")) {
+        step = "subjects";
+        addMessage("Which subjects do you want to register? (comma separated)");
+    }
+    else if (step === "subjects") {
+        subjects = msg.split(",").map(s => s.trim());
+        step = "";
+        addMessage("Registering selected subjects...");
+        fetch("/ai-register", {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({subjects: subjects})
+        });
+    }
+}
+
+/* AUTO-HIDE AFTER 1 MINUTE */
+let inactivityTimer;
+function resetInactivityTimer() {
+    clearTimeout(inactivityTimer);
+    inactivityTimer = setTimeout(hideBot, 60000);
+}
+function hideBot() {
+    chatbot.style.display = "none";
+    botIcon.style.display = "block";
+}
+function showBot() {
+    chatbot.style.display = "block";
+    botIcon.style.display = "none";
+    resetInactivityTimer();
+}
+document.addEventListener("mousemove", resetInactivityTimer);
+document.addEventListener("keypress", resetInactivityTimer);
+document.addEventListener("click", resetInactivityTimer);
+resetInactivityTimer();
+
+/* DRAGGABLE BOT */
+const chatbot = document.getElementById("chatbot");
+const header = document.getElementById("chatHeader");
+let isDragging = false, offsetX = 0, offsetY = 0;
+
+header.addEventListener("mousedown", startDrag);
+document.addEventListener("mousemove", drag);
+document.addEventListener("mouseup", stopDrag);
+header.addEventListener("touchstart", startDrag);
+document.addEventListener("touchmove", drag);
+document.addEventListener("touchend", stopDrag);
+
+function startDrag(e) {
+    isDragging = true;
+    const event = e.touches ? e.touches[0] : e;
+    offsetX = event.clientX - chatbot.offsetLeft;
+    offsetY = event.clientY - chatbot.offsetTop;
+    chatbot.style.animation = "none";
+}
+function drag(e) {
+    if (!isDragging) return;
+    const event = e.touches ? e.touches[0] : e;
+    chatbot.style.left = (event.clientX - offsetX) + "px";
+    chatbot.style.top  = (event.clientY - offsetY) + "px";
+    chatbot.style.bottom = "auto";
+    chatbot.style.right  = "auto";
+}
+function stopDrag() {
+    if (isDragging) {
+        isDragging = false;
+        chatbot.style.animation = "floatBot 3s ease-in-out infinite";
+        resetInactivityTimer();
+    }
+}
+</script>
+
+</body>
+</html>
